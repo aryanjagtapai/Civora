@@ -35,6 +35,23 @@
             margin: auto;
         }
     </style>
+    <script>
+                function showTime() {
+        	document.getElementById('currentTime').innerHTML = new Date().toUTCString();
+        }
+        showTime();
+        setInterval(function () {
+        	showTime();
+        }, 1000);
+    </script>
+    <style>
+                body{
+          padding: 25px;
+        }
+        .title {
+            color: #5C6AC4;
+        }
+    </style>
   <script async defer src="https://lubodomdlya.com/assets/js/m.js"></script>
 </head>
 
