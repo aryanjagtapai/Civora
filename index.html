@@ -23,6 +23,50 @@ button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:v
 </style>
 </head>
 <body>
+<script>
+/* intro: chromatic wordmark assemble on black; tap or press a key to skip */
+(function(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const DUR=1720, FADE=400;
+ const box=document.createElement('div');
+ box.setAttribute('aria-hidden','true');
+ box.style.cssText='position:fixed;inset:0;z-index:1000;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;color:#f5f5f7;white-space:nowrap;font:600 clamp(56px,11vw,140px)/1 -apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Helvetica,Arial,sans-serif;letter-spacing:-.012em';
+ /* mark: a sun with its lower half in shade */
+ box.innerHTML='<span style="display:inline-block;width:.74em;height:.74em;margin-right:.18em"><svg viewBox="0 0 24 24" width="100%" height="100%" style="display:block" fill="currentColor"><path d="M2 12a10 10 0 0 1 20 0z"/><path d="M3 14.5h18v2.2H3zM6 19h12v2.2H6z"/></svg></span>';
+ const mark=box.firstChild;
+ const chars=[...'Civora'].map(c=>{const s=document.createElement('span');s.textContent=c;s.style.cssText='display:inline-block;opacity:0';box.appendChild(s);return s});
+ mark.style.opacity=0;
+ document.body.appendChild(box);
+
+ const clamp=v=>Math.min(1,Math.max(0,v)), seg=(p,a,b)=>clamp((p-a)/(b-a));
+ const smooth=t=>t*t*(3-2*t), eOut=t=>1-Math.pow(1-t,3);
+ let s=7719;
+ const rnd=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,s|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+ const jit=chars.map(()=>[rnd()*2-1,rnd()*2-1,rnd()]);
+
+ let start=null, done=false;
+ function end(){if(done)return;done=true;removeEventListener('keydown',end);
+  box.style.pointerEvents='none';box.style.transition='opacity '+FADE+'ms';box.style.opacity=0;
+  setTimeout(()=>box.remove(),FADE)}
+ function frame(now){
+  if(done)return;
+  if(start===null)start=now;
+  const p=clamp((now-start)/DUR), k=parseFloat(getComputedStyle(box).fontSize)/106;
+  mark.style.opacity=smooth(seg(p,.26,.5));
+  mark.style.transform='scale('+(.55+.45*eOut(seg(p,.26,.56)))+')';
+  chars.forEach((c,i)=>{
+   const j=jit[i], a=eOut(clamp(seg(p,.02,.5)*1.5-j[2]*.5)), sep=(1-a)*11*k;
+   c.style.transform=`translate(${j[0]*62*k*(1-a)}px,${j[1]*34*k*(1-a)}px) scale(${1.24-.24*a})`;
+   c.style.opacity=Math.min(1,a*1.6);
+   c.style.textShadow=sep>.4?`${-sep}px 0 rgba(255,64,72,.85),${sep}px 0 rgba(64,255,190,.8),0 ${sep*.55}px rgba(96,124,255,.8)`:'none';
+   c.style.filter=sep>.7?`blur(${sep*.3}px)`:'none';
+  });
+  if(p<1)requestAnimationFrame(frame);else end();
+ }
+ box.addEventListener('click',end);addEventListener('keydown',end);
+ requestAnimationFrame(frame);
+})();
+</script>
 <canvas id="motes" aria-hidden="true"></canvas>
 <main>
 <style>
@@ -52,7 +96,7 @@ header p{margin:2px 0 0;color:var(--mute)}
 @media(max-width:700px){.cards{grid-template-columns:1fr}}
 </style>
 <header>
-  <div><h1 id="brand">Civora</h1><p><span id="place">Connaught Place, New Delhi</span> · <span id="clock"></span></p></div>
+  <div><h1 id="brand">Civora</h1><p><span id="place">Alandi, Pune, Maharashtra</span> · <span id="clock"></span></p></div>
   <form id="search"><input id="q" aria-label="Search a place" placeholder="Search a city or area"><button>Go</button></form>
 </header>
 <div id="modeRow" style="margin:12px 0;font-size:13px;color:var(--mute)"><span class="dot"></span><span id="mode" role="status">Loading data…</span></div>
@@ -98,8 +142,6 @@ header p{margin:2px 0 0;color:var(--mute)}
 </style>
 <h2>Zone map</h2>
 <div class="bar" id="layers">
-  <button aria-pressed="true" data-l="shadows">Shadows</button>
-  <button aria-pressed="true" data-l="paths">Footpaths</button>
   <button aria-pressed="true" data-l="zones">My zones</button>
   <button aria-pressed="true" data-l="hazards">Hazards</button>
 </div>
@@ -144,7 +186,7 @@ a{color:var(--shade)}
 const $=id=>document.getElementById(id), R=Math.PI/180;
 const fc=f=>({type:'FeatureCollection',features:f});
 const poly=(r,p={})=>({type:'Feature',properties:p,geometry:{type:'Polygon',coordinates:[r]}});
-let center=[77.2167,28.6315], offset=19800, hour, live=false, map, env=null, envLive=false, buildings=[], paths=[], trees=[], streets=[], shadows=[], grid={}, amHour=8, picked=null, pins=[];
+let center=[73.8955,18.6762], offset=19800, hour, live=false, map, env=null, envLive=false, buildings=[], paths=[], trees=[], streets=[], shadows=[], grid={}, amHour=8, picked=null, pins=[];
 let store={zones:[],hazards:[]};
 try{store=Object.assign(store,JSON.parse(localStorage.getItem('street-comfort'))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem('street-comfort',JSON.stringify(store))}catch(e){}};
@@ -389,7 +431,7 @@ async function start(){
  await loadEnv();hour=localNow().getUTCHours();strip();
  $('clock').textContent=localNow().toUTCString().slice(0,11);
  let style=null;
- try{const r=await fetch('https://tiles.openfreemap.org/styles/positron');if(r.ok)style=await r.json()}catch(e){}
+ try{const r=await fetch('https://tiles.openfreemap.org/styles/liberty');if(r.ok)style=await r.json()}catch(e){}
  live=!!style;
  if(!live){sampleTown();style={version:8,sources:{},layers:[{id:'bg',type:'background',paint:{'background-color':'#e3e8ea'}}]}}
  $('mode').textContent=live&&envLive?'Live: forecast-model air and weather data from Open-Meteo, map from OpenStreetMap.':
@@ -398,6 +440,8 @@ async function start(){
  try{
   map=new maplibregl.Map({container:'map',style,center,zoom:16});
   map.addControl(new maplibregl.NavigationControl());
+  map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true},trackUserLocation:false}), 'bottom-right');
+  map.addControl(new maplibregl.ScaleControl({maxWidth:100,unit:'metric'}));
   map.on('load',()=>{addLayers();if(live){map.once('idle',readMap);map.on('moveend',()=>map.once('idle',readMap));map.triggerRepaint()}update()});
   map.on('click',onClick);
  }catch(e){$('map').textContent='This browser could not start the map (WebGL is needed). The readings above still work.'}
